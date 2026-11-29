@@ -13,6 +13,7 @@
                 {% if anime[2] is not none %}
                    - Rating: {{ anime[2] }}/10
                 {% endif %}
+                <a href="{{ url_for('edit_anime', collection_id=collection_id, anime_id=anime[3]) }}"> Edit</a>
             </li>
         {% endfor %}
     </ul>

@@ -117,7 +117,7 @@ def view_collection(collection_id):
     connection = get_db_connection()
     try:
         anime_entries = connection.execute(
-            "SELECT title, watch_status, rating FROM anime_entries WHERE collection_id = ? ORDER BY id DESC",(collection_id,) ).fetchall()
+            "SELECT title, watch_status, rating, id FROM anime_entries WHERE collection_id = ? ORDER BY id DESC",(collection_id,) ).fetchall()
     finally:
         connection.close()
 
@@ -259,6 +259,85 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+@app.route("/collections/<int:collection_id>/anime/<int:anime_id>/edit", methods=["GET", "POST"])
+def edit_anime(collection_id, anime_id):
+    user_id = session.get("user_id")
+    if user_id is None:   # Check if the user is logged in.
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        user = connection.execute("SELECT is_active FROM users WHERE id = ?",(user_id,)).fetchone()    # Check if the account is still active.
+
+        anime = None
+
+        if user is not None and user[0] == 1: # Only find anime belonging to this user's collection.
+            anime =  connection.execute(
+                """
+                SELECT a.title, a.watch_status, a.rating
+                FROM anime_entries a
+                JOIN collections c ON a.collection_id = c.id
+                WHERE a.id = ? AND c.id = ? AND c.owner_id = ?
+                """,
+                (anime_id, collection_id, user_id)
+            ).fetchone()
+    finally:
+        connection.close()
+  
+    if user is None or user[0] != 1:  # Remove the session if the account was disabled or deleted.
+        session.clear()
+        return redirect(url_for("login"))
+    if anime is None:
+        return "Anime not found.", 404
+
+
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        watch_status = request.form.get("watch_status", "")
+        rating_input = request.form.get("rating", "").strip()
+
+        if not 1 <= len(title) <= 150:
+            return "Invalid anime title.", 400
+
+        allowed_statuses = {"plan_to_watch", "watching", "completed"}
+
+        if watch_status not in allowed_statuses:
+            return "Invalid watch status.", 400
+
+        rating = None
+
+        if rating_input:
+            try:
+                rating = int(rating_input)
+            except ValueError:
+                return "Rating must be a whole number.", 400
+
+            if not 1 <= rating <= 10:
+                return "Rating must be between 1 and 10.", 400
+
+        connection = get_db_connection()
+
+        try:
+            
+            connection.execute(
+                """
+                UPDATE anime_entries
+                SET title = ?, watch_status = ?, rating = ?
+                WHERE id = ?
+                AND collection_id IN (
+                    SELECT id FROM collections
+                    WHERE id = ? AND owner_id = ?
+                )
+                """,(title, watch_status, rating, anime_id, collection_id, user_id)) # Update the anime only if the user owns its collection.
+            connection.commit()
+        finally:
+            connection.close()
+
+        return redirect(url_for("view_collection", collection_id=collection_id))
+
+    return render_template("edit_anime.html", anime=anime)
 
 if __name__ == "__main__":
     app.run(debug=False)
