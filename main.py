@@ -339,5 +339,48 @@ def edit_anime(collection_id, anime_id):
 
     return render_template("edit_anime.html", anime=anime)
 
+@app.post("/collections/<int:collection_id>/anime/<int:anime_id>/delete")
+def delete_anime(collection_id, anime_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        user = connection.execute(
+            "SELECT is_active FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        deleted = None
+
+        if user is not None and user[0] == 1:
+            # Only delete anime from collections you own.
+            deleted = connection.execute(
+                """
+                DELETE FROM anime_entries
+                WHERE id = ?
+                AND collection_id IN (
+                    SELECT id FROM collections
+                    WHERE id = ? AND owner_id = ?
+                )
+                """,
+                (anime_id, collection_id, user_id)
+            )
+            connection.commit()
+    finally:
+        connection.close()
+
+    if user is None or user[0] != 1:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if deleted.rowcount == 0:
+        return "Anime not found.", 404
+
+    return redirect(url_for("view_collection", collection_id=collection_id))
+
 if __name__ == "__main__":
     app.run(debug=False)
