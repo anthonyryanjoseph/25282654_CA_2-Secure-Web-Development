@@ -5,6 +5,16 @@
 
     <label for="title">Anime Title:</label>
     <input type="text" id="title" name="title" maxlength="150" required>
+    <label for="watch_status">Watch Status:</label>
+
+<select id="watch_status" name="watch_status">
+    <option value="plan_to_watch">Plan to Watch</option>
+    <option value="watching">Watching</option>
+    <option value="completed">Completed</option>
+</select>
+<label for="rating">Rating (1–10):</label>
+<input type="number" id="rating" name="rating"
+       min="1" max="10">
 
     <button type="submit">Add Anime</button>
 </form>

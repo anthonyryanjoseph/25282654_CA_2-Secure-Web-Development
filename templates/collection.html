@@ -8,6 +8,11 @@
         {% for anime in anime_entries %}
             <li>
                 {{ anime[0] }} - {{ anime[1] }}
+
+
+                {% if anime[2] is not none %}
+                   - Rating: {{ anime[2] }}/10
+                {% endif %}
             </li>
         {% endfor %}
     </ul>

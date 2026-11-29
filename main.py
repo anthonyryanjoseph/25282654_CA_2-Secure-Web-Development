@@ -154,10 +154,29 @@ def add_anime(collection_id):
     
         if not 1 <= len(title) <= 150:
              return "Anime title must be between 1 and 150 characters.", 400 
+
+        watch_status = request.form.get("watch_status", "")
+
+        allowed_statuses = {"plan_to_watch", "watching", "completed"}
+
+        if watch_status not in allowed_statuses:   #Only accept valid watch statuses.
+            return "Invalid watch status.", 400
+        
+        rating_input = request.form.get("rating", "").strip()
+
+        rating = None
+        if rating_input:
+          try:
+             rating = int(rating_input)
+          except ValueError:
+             return "Rating must be a whole number.", 400
+          if not 1 <= rating <= 10:
+             return "Rating must be between 1 and 10.", 400
+        
         connection = get_db_connection()
         try:
             connection.execute(
-                "INSERT INTO anime_entries (collection_id, title) VALUES (?, ?)",(collection_id, title))
+                "INSERT INTO anime_entries (collection_id, title, watch_status, rating) VALUES (?, ?, ?, ?)",(collection_id, title, watch_status, rating))
             connection.commit()
         finally:
             connection.close()
