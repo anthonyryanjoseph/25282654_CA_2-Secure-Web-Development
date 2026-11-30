@@ -403,11 +403,104 @@ def admin_dashboard():
         session.clear()
         return redirect(url_for("login"))
 
-    # Only admins can access this page.
-    if user[0] != "admin":
-        return "Access denied.", 403
+    
+    if user[0] != "admin":   
+        return "Access denied.", 403 # Only admins can access this page.
 
-    return "Admin Dashboard"
+    connection = get_db_connection()
+
+    try:
+        
+        users = connection.execute(
+            "SELECT id, username, role, is_active FROM users ORDER BY id" #Get the accounts for the admin dashboard.
+        ).fetchall()
+    finally:
+        connection.close()
+
+    return render_template("admin.html", users=users)
+
+@app.post("/admin/users/<int:target_user_id>/deactivate")
+def deactivate_user(target_user_id):
+    admin_id = session.get("user_id")
+
+    if admin_id is None:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        admin = connection.execute(
+            "SELECT role, is_active FROM users WHERE id = ?",
+            (admin_id,)
+        ).fetchone()
+
+        if admin is None or admin[1] != 1:
+            session.clear()
+            return redirect(url_for("login"))
+
+        
+        if admin[0] != "admin":
+            return "Access denied.", 403 # Only active admins can manage accounts.
+
+        
+        if admin_id == target_user_id:
+            return "You cannot deactivate your own account.", 403 # Do not allow admins to disable themselves.
+
+       
+        result = connection.execute(
+            "UPDATE users SET is_active = 0 WHERE id = ? AND role = 'user' AND is_active = 1",  # Only regular user accounts can be deactivated.
+            (target_user_id,)
+        )
+        connection.commit()
+
+        if result.rowcount == 0:
+            return "User not found or cannot be deactivated.", 404
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("admin_dashboard"))
+
+@app.post("/admin/users/<int:target_user_id>/activate")
+def activate_user(target_user_id):
+    admin_id = session.get("user_id")
+
+    if admin_id is None:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        admin = connection.execute(
+            "SELECT role, is_active FROM users WHERE id = ?",
+            (admin_id,)
+        ).fetchone()
+
+        if admin is None or admin[1] != 1:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if admin[0] != "admin":
+            return "Access denied.", 403
+
+    
+        result = connection.execute(               # Only reactivate disabled regular users.
+            """
+            UPDATE users
+            SET is_active = 1
+            WHERE id = ? AND role = 'user' AND is_active = 0
+            """,
+            (target_user_id,) 
+        )
+        connection.commit()
+
+        if result.rowcount == 0:
+            return "User not found or cannot be activated.", 404
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("admin_dashboard"))
 
 if __name__ == "__main__":
     app.run(debug=False)

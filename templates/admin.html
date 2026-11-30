@@ -1,0 +1,56 @@
+<h2>Admin Dashboard</h2>
+
+<p>Welcome to the Anime Library admin panel.</p>
+
+<h3>Admin Features</h3>
+
+<ul>
+    <li>User Management</li>
+    <li>Account Activation and Deactivation</li>
+    <li>Security Audit Logs</li>
+</ul>
+
+<a href="{{ url_for('home') }}">Back to Library</a>
+
+<h3>Registered Users</h3>
+
+<table border="1">
+    <tr>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Action</th>
+    </tr>
+
+    {% for user in users %}
+    <tr>
+        <td>{{ user[0] }}</td>
+        <td>{{ user[1] }}</td>
+        <td>{{ user[2] }}</td>
+        <td>
+            {% if user[3] == 1 %}
+                Active
+            {% else %}
+                Disabled
+            {% endif %}
+        </td>
+        <td>
+           {% if user[2] == "user" and user[3] == 1 %}
+        <form method="POST"
+              action="{{ url_for('deactivate_user', target_user_id=user[0]) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Deactivate</button>
+        </form>
+
+    {% elif user[2] == "user" and user[3] == 0 %}
+        <form method="POST"
+              action="{{ url_for('activate_user', target_user_id=user[0]) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Activate</button>
+        </form>
+    {% endif %}
+     </td>
+  </tr>
+    {% endfor %}
+</table>
