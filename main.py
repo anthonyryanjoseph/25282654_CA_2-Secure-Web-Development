@@ -382,5 +382,32 @@ def delete_anime(collection_id, anime_id):
 
     return redirect(url_for("view_collection", collection_id=collection_id))
 
+@app.get("/admin")
+def admin_dashboard():
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        user = connection.execute(
+            "SELECT role, is_active FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if user is None or user[1] != 1:
+        session.clear()
+        return redirect(url_for("login"))
+
+    # Only admins can access this page.
+    if user[0] != "admin":
+        return "Access denied.", 403
+
+    return "Admin Dashboard"
+
 if __name__ == "__main__":
     app.run(debug=False)
