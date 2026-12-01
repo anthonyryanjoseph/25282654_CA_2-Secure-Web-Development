@@ -1,4 +1,29 @@
 <h2>{{ collection_name }}</h2>
+<h3>Rename Collection</h3>
+
+<form method="POST"
+      action="{{ url_for('rename_collection', collection_id=collection_id) }}">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <input type="text" name="name"
+           value="{{ collection_name }}"
+           maxlength="100" required>
+
+    <button type="submit">Save Name</button>
+</form>
+<h3>Delete Collection</h3>
+
+<form method="POST"
+      action="{{ url_for('delete_collection', collection_id=collection_id) }}">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <button type="submit"
+            onclick="return confirm('Delete this collection and all its anime?');">
+        Delete Collection
+    </button>
+</form>
 <a href="{{ url_for('add_anime', collection_id=collection_id) }}">Add Anime</a>
 
 <h3>Anime List</h3>

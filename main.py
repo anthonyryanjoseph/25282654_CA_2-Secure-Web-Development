@@ -531,5 +531,81 @@ def activate_user(target_user_id):
 
     return redirect(url_for("admin_dashboard"))
 
+@app.post("/collections/<int:collection_id>/rename")
+def rename_collection(collection_id):
+    user_id = session.get("user_id")
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    name = request.form.get("name", "").strip()
+
+    if not 1 <= len(name) <= 100:
+        return "Collection name must be between 1 and 100 characters.", 400
+    connection = get_db_connection()
+
+    try:
+        user = connection.execute(
+            "SELECT is_active FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        if user is None or user[0] != 1:
+            session.clear()
+            return redirect(url_for("login"))
+
+       
+        result = connection.execute(
+            "UPDATE collections SET name = ? WHERE id = ? AND owner_id = ?",(name, collection_id, user_id))  # Only rename collections belonging to this user.
+        connection.commit()
+
+        if result.rowcount == 0:
+            return "Collection not found.", 404
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("view_collection", collection_id=collection_id))
+
+@app.post("/collections/<int:collection_id>/delete")
+def delete_collection(collection_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+
+    try:
+        user = connection.execute(
+            "SELECT is_active FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+
+        if user is None or user[0] != 1:
+            session.clear()
+            return redirect(url_for("login"))
+
+        
+        collection = connection.execute(
+            "SELECT id FROM collections WHERE id = ? AND owner_id = ?", # Check that the collection belongs to this user.
+            (collection_id, user_id)
+        ).fetchone()
+
+        if collection is None:
+            return "Collection not found.", 404
+        
+        connection.execute(
+            "DELETE FROM anime_entries WHERE collection_id = ?",(collection_id,)) # Delete its anime before deleting the collection.
+
+        connection.execute(
+            "DELETE FROM collections WHERE id = ? AND owner_id = ?",(collection_id, user_id))
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("home"))
+
 if __name__ == "__main__":
     app.run(debug=False)
