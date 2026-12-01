@@ -54,3 +54,20 @@
   </tr>
     {% endfor %}
 </table>
+<h3>Security Audit Logs</h3>
+
+<table border="1">
+    <tr>
+        <th>User ID</th>
+        <th>Event</th>
+        <th>Timestamp</th>
+    </tr>
+
+    {% for event in audit_events %}
+    <tr>
+        <td>{{ event[0] if event[0] is not none else "Unknown" }}</td>
+        <td>{{ event[1] }}</td>
+        <td>{{ event[2] }}</td>
+    </tr>
+    {% endfor %}
+</table>

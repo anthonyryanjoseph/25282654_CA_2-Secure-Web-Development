@@ -3,7 +3,7 @@ import sqlite3
 from dotenv import load_dotenv
 from flask import Flask, render_template, request
 from flask_wtf.csrf import CSRFProtect #CSRF protection for forms that change application data
-from db import get_db_connection
+from db import get_db_connection, log_audit_event
 from werkzeug.security import generate_password_hash
 from werkzeug.security import check_password_hash
 from validators import validate_username, validate_password
@@ -30,12 +30,12 @@ def home():
     connection = get_db_connection()
 
     try:
-        user = connection.execute("SELECT is_active FROM users WHERE id = ?",(user_id,)).fetchone()
+        user = connection.execute("SELECT role, is_active FROM users WHERE id = ?",(user_id,)).fetchone()
 
     finally:
         connection.close()
 
-    if user is None or user[0] != 1:  #Reject deleted or disabled accounts.
+    if user is None or user[1] != 1:  #Reject deleted or disabled accounts.
         session.clear()
         return redirect(url_for("login")) 
 
@@ -47,7 +47,7 @@ def home():
     finally:
        connection.close()
 
-    return render_template("home.html", collections=collections)
+    return render_template("home.html",collections=collections,is_admin=(user[0] == "admin"))
 
 @app.route("/collections/new", methods=["GET", "POST"])
 def new_collection():
@@ -242,15 +242,20 @@ def login():
            connection.close()
 
         if user is None:
+           log_audit_event(None, "login_failed")
            return render_template("login.html", error="Invalid username or password."), 401 #check if the user exists.
         
         if not check_password_hash(user[2], password):
+           log_audit_event(user[0], "login_failed") #reecording the incorrect pasword attempts
            return render_template("login.html", error="Invalid username or password."), 401 #check if the password matches the hash
 
         if user[4] != 1:
+           log_audit_event(user[0], "login_disabled") #record the login attempts from disabled accounts
            return render_template("login.html", error="Invalid username or password."), 401 #stops disabled accounts from logging in.
         session.clear()
         session["user_id"] = user[0] 
+        log_audit_event(user[0], "login_success")
+
         return redirect(url_for("home"))
 
     return render_template("login.html")
@@ -356,8 +361,7 @@ def delete_anime(collection_id, anime_id):
 
         deleted = None
 
-        if user is not None and user[0] == 1:
-            # Only delete anime from collections you own.
+        if user is not None and user[0] == 1: # Only delete anime from collections you own.
             deleted = connection.execute(
                 """
                 DELETE FROM anime_entries
@@ -414,10 +418,19 @@ def admin_dashboard():
         users = connection.execute(
             "SELECT id, username, role, is_active FROM users ORDER BY id" #Get the accounts for the admin dashboard.
         ).fetchall()
+
+        audit_events = connection.execute(
+            """
+            SELECT user_id, event_type, occured_at
+            FROM audit_events
+            ORDER BY id DESC
+            LIMIT 50
+            """
+        ).fetchall()
     finally:
         connection.close()
 
-    return render_template("admin.html", users=users)
+    return render_template("admin.html", users=users, audit_events=audit_events)
 
 @app.post("/admin/users/<int:target_user_id>/deactivate")
 def deactivate_user(target_user_id):
@@ -456,8 +469,17 @@ def deactivate_user(target_user_id):
         if result.rowcount == 0:
             return "User not found or cannot be deactivated.", 404
 
+        connection.execute(
+            "INSERT INTO audit_events (user_id, event_type) VALUES (?, ?)",
+            (admin_id, f"account_deactivated:{target_user_id}")
+        )
+
+        connection.commit()
+
     finally:
         connection.close()
+
+    log_audit_event(admin_id, f"account_deactivated:{target_user_id}") #records what admin disabed the account.
 
     return redirect(url_for("admin_dashboard"))
 
@@ -496,6 +518,13 @@ def activate_user(target_user_id):
 
         if result.rowcount == 0:
             return "User not found or cannot be activated.", 404
+        
+        connection.execute(
+            "INSERT INTO audit_events (user_id, event_type) VALUES (?, ?)",
+            (admin_id, f"account_activated:{target_user_id}")
+        )
+
+        connection.commit()
 
     finally:
         connection.close()

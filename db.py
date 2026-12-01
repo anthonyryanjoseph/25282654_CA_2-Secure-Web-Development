@@ -19,5 +19,18 @@ def init_db():
     finally:
          connection.close()
 
+
+def log_audit_event(user_id, event_type):
+    connection = get_db_connection()
+
+    try:
+        connection.execute(                           # Record important actions for security monitoring.
+            "INSERT INTO audit_events (user_id, event_type) VALUES (?, ?)",
+            (user_id, event_type)
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
   
      

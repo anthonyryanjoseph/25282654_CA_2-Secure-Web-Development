@@ -1,6 +1,11 @@
 <h2>Anime Library</h2>
 <p>Welcome to your anime library!</p>
 <a href="{{ url_for('new_collection') }}">Create a Collection</a>
+{% if is_admin %}
+    <p>
+        <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+    </p>
+{% endif %}
 <h3>My Collections</h3>
 
 {% if collections %}
