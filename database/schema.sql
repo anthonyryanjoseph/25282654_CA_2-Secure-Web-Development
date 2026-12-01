@@ -30,7 +30,7 @@ CREATE TABLE audit_events (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,
     event_type TEXT NOT NULL,
-    occured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, -- Records when the security event occurred (UTC).
+    occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, -- Records when the security event occurred (UTC).
     FOREIGN KEY (user_id) REFERENCES users(id) -- linkage of the audit event to an existign user, if when the user is known. 
 );
 

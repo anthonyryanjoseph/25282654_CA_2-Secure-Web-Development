@@ -421,7 +421,7 @@ def admin_dashboard():
 
         audit_events = connection.execute(
             """
-            SELECT user_id, event_type, occured_at
+            SELECT user_id, event_type, occurred_at
             FROM audit_events
             ORDER BY id DESC
             LIMIT 50
