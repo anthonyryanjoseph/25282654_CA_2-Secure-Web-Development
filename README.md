@@ -118,8 +118,9 @@ Activate it:
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configure the secret key
-
+### 4. Create the database directory
+New-Item -ItemType Directory -Force instance
+```
 Generate a secret key using:
 
 ```powershell
@@ -129,7 +130,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 Create a `.env` file in the main project folder and add:
 
 ```text
-FLASK_SECRET_KEY=YOUR_GENERATED_SECRET
+FLASK_SECRET_KEY= YOUR_GENERATED_SECRET(eg. e918739470ddhsfkjhdskh)
 ```
 
 Replace the placeholder with your generated secret key.
@@ -163,6 +164,7 @@ Open `http://127.0.0.1:5000` in your browser.
 **Administrators**
 
 Administrator accounts use the same login page as regular users.
+(use this to create an admin acc: python -c "from db import get_db_connection; c = get_db_connection(); r = c.execute('UPDATE users SET role=? WHERE username=? AND role=?', ('admin', 'demo_admin', 'user')); c.commit(); print('Accounts updated:', r.rowcount); c.close()")
 
 After logging in, an administrator can access the admin dashboard to view users, activate or deactivate accounts and check audit logs.
 
